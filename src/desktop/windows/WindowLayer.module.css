@@ -7,19 +7,26 @@
 }
 
 /* Mission Control dims and softens the desktop behind the spread-out windows, so they and their titles stand out. */
+/* Mission Control's backdrop. The full-screen blur exists only while it is open: an invisible
+   one would still be composited behind every window. */
 .dim {
   position: absolute;
   inset: 0;
   z-index: 0;
   background: rgb(0 0 0 / 0.32);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   opacity: 0;
-  transition: opacity 0.3s;
+  visibility: hidden;
+  transition:
+    opacity 0.3s,
+    visibility 0s 0.3s;
 }
 
 .layer[data-overview] .dim {
   opacity: 1;
+  visibility: visible;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.3s;
 }
 
 /* The tiling preview: a lightly frosted, rounded stand-in for the window's next frame. */

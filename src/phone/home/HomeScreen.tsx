@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { nextWallpaper } from '@/os/actions';
 import { ControlCenter } from '../control/ControlCenter';
 import { iconRadius, rectOf, type Rect } from '../geometry';
@@ -15,15 +15,12 @@ import type { AppItem, FolderItem, HomeItem } from './items';
 import { useHomeOrder } from './useHomeOrder';
 import styles from './HomeScreen.module.css';
 
-interface HomeScreenProps {
-  /** An app covers the whole screen: stop drawing the Home Screen. */
-  covered: boolean;
-  /** Something else has the focus (the Lock Screen, an app). */
-  inert: boolean;
-}
-
-/** The Home Screen: wallpaper, pages of widgets and icons, Search pill, Dock and the overlays above them. */
-export function HomeScreen({ covered, inert }: HomeScreenProps) {
+/**
+ * The Home Screen: wallpaper, pages of widgets and icons, Search pill, Dock and the overlays above them.
+ * It takes no props on purpose: opening an app must not re-render every tile (the shell hides and
+ * disables it from outside), which cost a 75 ms tap on a mid-range phone.
+ */
+export const HomeScreen = memo(function HomeScreen() {
   const { order, items, save, reset } = useHomeOrder();
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -44,7 +41,7 @@ export function HomeScreen({ covered, inert }: HomeScreenProps) {
   useEscape(onEscape);
 
   return (
-    <div className={styles.home} data-covered={covered || undefined} inert={inert || covered}>
+    <div className={styles.home}>
       {/* Behind an open folder, Search, Control Center or the Edit menu, the Home Screen is inert. */}
       <div className={styles.surface} inert={Boolean(folder || overlay || (editing && menu))}>
         <Wallpaper dimmed />
@@ -96,4 +93,4 @@ export function HomeScreen({ covered, inert }: HomeScreenProps) {
       {overlay === 'control' && <ControlCenter onClose={() => setOverlay(null)} />}
     </div>
   );
-}
+});

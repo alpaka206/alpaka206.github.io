@@ -1,23 +1,20 @@
-import { Suspense, useCallback, useLayoutEffect, useRef, type ComponentType } from 'react';
+import { Suspense, useCallback, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { PHONE_VIEWS, type PhoneAppProps } from '@/apps/registry';
 import { getProject } from '@/content/projects';
-import { project, rubberband, springEasing, SPRINGS } from '@/lib/spring';
-import { useDrag } from '@/lib/useDrag';
+import { springEasing, SPRINGS } from '@/lib/spring';
 import { mediaUrl } from '@/media/Picture';
 import { APPS, type AppProps } from '@/os/apps';
 import { motionReduced } from '@/os/theme';
 import { clamp, frameFor, iconRadius, isOnScreen, rectOf, type Rect } from '../geometry';
 import { folderOf, iconFor, launchKey, launchTile } from '../home/items';
 import { usePhoneNav, useStackFocus, type PhoneEntry } from '../nav';
-import { progressVelocity, useRectMorph } from '../useRectMorph';
+import { useRectMorph } from '../useRectMorph';
 import styles from './AppLayer.module.css';
 
-/** Dragged up past a quarter of the screen (projected), the app goes home. */
-const CLOSE_AT = 0.25;
-/** The card is half size once the finger has travelled 40% of the screen height. */
-const CARD_TRAVEL = 0.4;
 /** Cross-fade for reduced motion and for apps with no icon to land in. */
 const FADE = springEasing(SPRINGS.smooth);
+
+const keyOf = ({ app, props }: PhoneEntry) => `${app}|${JSON.stringify(props)}`;
 
 /** What the screen reader calls the open app: its Home Screen name, or the case study's title. */
 function nameOf({ app, props }: PhoneEntry) {
@@ -32,14 +29,6 @@ const centered = (scale: number, radius: number): Rect => {
   const { innerWidth: w, innerHeight: h } = window;
   return { x: (w * (1 - scale)) / 2, y: (h * (1 - scale)) / 2, w: w * scale, h: h * scale, r: radius };
 };
-
-/** The app card under the finger: it shrinks as it rises and follows sideways. */
-function cardRect(dx: number, dy: number, radius: number): Rect {
-  const { innerWidth: w, innerHeight: h } = window;
-  if (dy >= 0) return { x: 0, y: rubberband(dy, h), w, h, r: radius };
-  const scale = 1 - 0.5 * Math.min(1, -dy / (h * CARD_TRAVEL));
-  return { x: (w - w * scale) / 2 + dx, y: h + dy - h * scale, w: w * scale, h: h * scale, r: radius };
-}
 
 /** Where a closing app lands: the tile it came from, else its Home Screen icon, else its folder. */
 function landingFor(entry: PhoneEntry, originKey: string | undefined): Rect | null {
@@ -62,9 +51,9 @@ interface AppLayerProps {
 /**
  * The open app. It zooms out of the icon it was launched from (uniform
  * scale plus a clip whose corners grow to the display's), and goes back into
- * it when closed: by the home indicator (drag it up, the card follows the
- * finger), the nav bar's back button, or the browser's back. With reduced
- * motion it cross-fades instead.
+ * it when closed by the nav bar's back button or the browser's back. There is
+ * no drawn home indicator: on a real phone the real one is right below. With
+ * reduced motion it cross-fades instead.
  */
 export function AppLayer({ onCover }: AppLayerProps) {
   const shown = usePhoneNav((s) => s.shown);
@@ -75,9 +64,13 @@ export function AppLayer({ onCover }: AppLayerProps) {
   const settled = useRef(false);
   const wasClosing = useRef(false);
   const fade = useRef<Animation>(undefined);
-  const dragged = useRef(false);
-  const release = useRef(0);
-  const dragRadius = useRef(0);
+  /**
+   * The app whose zoom has finished. Its content appears only then, and hides again
+   * while it zooms closed: the zoom re-clips the whole frame every frame, and on a
+   * mid-range phone repainting a full app with it costs 100 ms hitches. An empty
+   * frame (the launch colour and the icon, like iOS's launch screen) costs nothing.
+   */
+  const [readyKey, setReadyKey] = useState('');
   /** The tile to focus once the Home Screen is live again (it stays inert until `shown` has cleared). */
   const returnTo = useRef<string | null>(null);
   useStackFocus(frame);
@@ -107,10 +100,12 @@ export function AppLayer({ onCover }: AppLayerProps) {
     element.style.transform = '';
     element.style.clipPath = '';
     settled.current = true;
+    const entry = usePhoneNav.getState().shown;
+    setReadyKey(entry ? keyOf(entry) : '');
     onCover(true);
   }, [onCover]);
 
-  const key = shown ? `${shown.app}|${JSON.stringify(shown.props)}` : '';
+  const key = shown ? keyOf(shown) : '';
 
   // Launch.
   useLayoutEffect(() => {
@@ -156,11 +151,9 @@ export function AppLayer({ onCover }: AppLayerProps) {
     onCover(false);
     if (settled.current) morph.set(full(radius()));
     const landing = landingFor(entry, origin?.key);
-    const velocity = release.current;
-    release.current = 0;
     if (landing && !motionReduced()) {
       coverFrom.current = landing.w;
-      morph.animate(landing, { velocity, spring: SPRINGS.snappy, onComplete: finish });
+      morph.animate(landing, { spring: SPRINGS.snappy, onComplete: finish });
       return;
     }
     // No icon to land in (none for this app on the current page), or reduced motion: fade out,
@@ -176,54 +169,20 @@ export function AppLayer({ onCover }: AppLayerProps) {
     returnTo.current = null;
   }, [shown]);
 
-  const drag = useDrag({
-    onStart: () => {
-      dragged.current = true;
-      dragRadius.current = radius();
-      morph.stop();
-      if (settled.current) morph.set(full(dragRadius.current));
-      onCover(false);
-    },
-    onMove: ({ dx, dy }) => morph.set(cardRect(dx, dy, dragRadius.current)),
-    onEnd: ({ dx, dy, vx, vy }) => {
-      const card = cardRect(dx, dy, dragRadius.current);
-      if (-project(dy, vy) > window.innerHeight * CLOSE_AT) {
-        const entry = usePhoneNav.getState().shown;
-        const landing = entry && landingFor(entry, usePhoneNav.getState().origin?.key);
-        const distance = landing ? Math.hypot(landing.x - card.x, landing.y - card.y) : window.innerHeight;
-        release.current = progressVelocity(Math.hypot(vx, vy), distance);
-        usePhoneNav.getState().close();
-      } else {
-        // Back to full screen; a finger still moving away from it carries the card a little further first.
-        morph.animate(full(dragRadius.current), { velocity: progressVelocity(vy, Math.max(Math.abs(dy), 1)), spring: SPRINGS.snappy, onComplete: settle });
-      }
-    },
-  });
-
   if (!shown) return null;
   const View = PHONE_VIEWS[shown.app] as ComponentType<PhoneAppProps>;
   return (
     <section ref={frame} className={styles.frame} aria-label={nameOf(shown)} tabIndex={-1}>
-      <div className={styles.content}>
-        <Suspense fallback={<div className={styles.launch} />}>
-          <View key={key} props={shown.props} />
-        </Suspense>
-      </div>
+      {readyKey !== key ? (
+        <div className={styles.launch} />
+      ) : (
+        <div className={styles.content} data-hidden={closing || undefined}>
+          <Suspense fallback={<div className={styles.launch} />}>
+            <View key={key} props={shown.props} />
+          </Suspense>
+        </div>
+      )}
       <img ref={cover} className={styles.cover} src={mediaUrl(iconFor(shown.app, shown.props), 256)} alt="" draggable={false} />
-      <button
-        type="button"
-        className={styles.handle}
-        aria-label="홈 화면으로"
-        onPointerDown={(event) => {
-          dragged.current = false;
-          drag(event);
-        }}
-        onClick={() => {
-          if (!dragged.current) usePhoneNav.getState().close();
-        }}
-      >
-        <span className={styles.indicator} />
-      </button>
     </section>
   );
 }

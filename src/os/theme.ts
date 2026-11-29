@@ -21,13 +21,20 @@ export function useApplyTheme() {
   }, [dark, accent, motion, transparency]);
 }
 
-/** Reduce Motion and Reduce Transparency as they apply: the setting, or the system's while it is unset. */
+/**
+ * A phone with 4 GB or less (Chromium reports deviceMemory; Safari does not, so iPhones never match)
+ * cannot blur the backdrop under moving glass at 60 fps: a Galaxy A32 drops to 10 fps opening an app.
+ * There glass starts opaque, as with Reduce Transparency, and the switch can still turn it back on.
+ */
+const LOW_END = typeof navigator !== 'undefined' && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+
+/** Reduce Motion and Reduce Transparency as they apply: the setting, or the system's (or a slow phone's) while it is unset. */
 export function useReduced() {
   const motion = useSettings((s) => s.reduceMotion);
   const transparency = useSettings((s) => s.reduceTransparency);
   const systemMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const systemTransparency = useMediaQuery('(prefers-reduced-transparency: reduce)');
-  return { motion: motion ?? systemMotion, transparency: transparency ?? systemTransparency };
+  return { motion: motion ?? systemMotion, transparency: transparency ?? (systemTransparency || LOW_END) };
 }
 
 /** The effective appearance: the setting, or the system's while it is 자동. */

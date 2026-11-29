@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { useMediaQuery } from '@/lib/device';
 import { radioArrowKeys } from '@/lib/arrowKeys';
 import { play } from '@/lib/sound';
 import { Picture } from '@/media/Picture';
 import { runCommand } from '@/os/commands';
 import { APPEARANCES, useSettings, WALLPAPERS, type Appearance, type WallpaperId } from '@/os/settings';
-import { useDark } from '@/os/theme';
+import { useDark, useReduced } from '@/os/theme';
 import { useWindows } from '@/os/windows';
 import { Glass } from '@/ui/Glass';
 import { Symbol, type SymbolName } from '@/ui/Symbol';
@@ -25,13 +24,10 @@ function ControlCenterPanel() {
   useDismiss(true, layer, closePanel, { ignore: toggleSelector('controlCenter') });
   useEffect(() => layer.current?.focus({ preventScroll: true }), []);
 
-  const { appearance, wallpaper, brightness, volume, sound, reduceMotion, reduceTransparency, dockAutohide, set } = useSettings();
-  const systemMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const systemTransparency = useMediaQuery('(prefers-reduced-transparency: reduce)');
+  const { appearance, wallpaper, brightness, volume, sound, dockAutohide, set } = useSettings();
   const dark = useDark();
   // "null" follows the system, so the switches show what is actually in effect.
-  const motionReduced = reduceMotion ?? systemMotion;
-  const transparencyReduced = reduceTransparency ?? systemTransparency;
+  const { motion: motionReduced, transparency: transparencyReduced } = useReduced();
   const muted = !sound || volume === 0;
   const chooseAppearance = (value: Appearance) => set('appearance', value);
   const chooseWallpaper = (id: WallpaperId) => set('wallpaper', id);

@@ -41,6 +41,15 @@
   }
 }
 
+.home {
+  position: absolute;
+  inset: 0;
+}
+
+.home[data-covered] {
+  visibility: hidden;
+}
+
 /* Settings > brightness: the web cannot dim the panel, so a black veil does. */
 .dim {
   position: absolute;

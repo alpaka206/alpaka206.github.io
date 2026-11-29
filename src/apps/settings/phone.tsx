@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { useMediaQuery } from '@/lib/device';
 import { play } from '@/lib/sound';
 import type { SettingsPane } from '@/os/apps';
 import { APPEARANCES, useSettings } from '@/os/settings';
+import { useReduced } from '@/os/theme';
 import { Glyph, NavScreen, Row, Section, Segmented, Toggle } from '@/phone/kit';
 import { usePhoneApp } from '@/phone/nav';
 import type { PhoneAppProps } from '../registry';
@@ -29,8 +29,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 /** iOS Settings for this site: every control changes the real setting (src/os/settings). */
 export default function View({ props }: PhoneAppProps<'settings'>) {
   const settings = useSettings();
-  const systemMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const systemTransparency = useMediaQuery('(prefers-reduced-transparency: reduce)');
+  const reduced = useReduced();
   const { open } = usePhoneApp();
   const root = useRef<HTMLDivElement>(null);
 
@@ -80,12 +79,12 @@ export default function View({ props }: PhoneAppProps<'settings'>) {
             <Row
               title="동작 줄이기"
               subtitle={settings.reduceMotion === null ? '기기 설정을 따르는 중' : undefined}
-              control={<Toggle label="동작 줄이기" checked={settings.reduceMotion ?? systemMotion} onChange={(on) => settings.set('reduceMotion', on)} />}
+              control={<Toggle label="동작 줄이기" checked={reduced.motion} onChange={(on) => settings.set('reduceMotion', on)} />}
             />
             <Row
               title="투명도 줄이기"
               subtitle={settings.reduceTransparency === null ? '기기 설정을 따르는 중' : undefined}
-              control={<Toggle label="투명도 줄이기" checked={settings.reduceTransparency ?? systemTransparency} onChange={(on) => settings.set('reduceTransparency', on)} />}
+              control={<Toggle label="투명도 줄이기" checked={reduced.transparency} onChange={(on) => settings.set('reduceTransparency', on)} />}
             />
           </Section>
         </div>

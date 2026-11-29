@@ -7,7 +7,10 @@ import { useEffect, useId, useState, type RefObject } from 'react';
  * so the check is for User-Agent Client Hints, which only Chromium ships.
  * Everywhere else the plain blur from CSS is the (good) fallback.
  */
-const canRefract = typeof navigator !== 'undefined' && 'userAgentData' in navigator;
+// Desktop only: on a phone GPU (Android Chrome also ships Client Hints) the displacement
+// filter re-runs under every moving glass surface and costs 100 ms hitches.
+const canRefract =
+  typeof navigator !== 'undefined' && 'userAgentData' in navigator && matchMedia('(pointer: fine)').matches;
 
 const NEUTRAL = 128;
 

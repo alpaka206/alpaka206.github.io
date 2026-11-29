@@ -72,7 +72,7 @@ export function HomePager({ items, order, onReorder, editing, onEditingChange, o
     const [about, stats] = WIDGETS as [Slot, Slot];
     // Six rows hold both widgets and two icon rows. On a short screen (Safari with its
     // toolbars) the numbers widget moves after the apps, so page one still shows icons.
-    return paginate(rows >= 5 ? [about, stats, ...icons] : [about, ...icons, stats], rows);
+    return paginate(rows >= 6 ? [about, stats, ...icons] : [about, ...icons, stats], rows);
   }, [items, rows]);
 
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
