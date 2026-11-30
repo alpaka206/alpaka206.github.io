@@ -9,7 +9,8 @@
   --phone-display-radius: var(--ios-display-radius);
   /* ios.md §1: home indicator 144 × 5 on 402 (140 on 393, tokens.css). */
   --phone-indicator-w: 144px;
-  --phone-safe-top: env(safe-area-inset-top, 0px);
+  /* In a browser tab the inset is 0 and the page starts right under the toolbar or status bar: keep a little air. */
+  --phone-safe-top: max(env(safe-area-inset-top, 0px), 12px);
   --phone-safe-bottom: env(safe-area-inset-bottom, 0px);
   /*
    * In iOS 26/27 bars float 21 pt above the screen bottom (tab bar inset,

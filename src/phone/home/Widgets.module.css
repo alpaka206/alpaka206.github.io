@@ -19,6 +19,9 @@
   gap: 14px;
   width: 100%;
   aspect-ratio: 349.67 / 164.33;
+  /* The frame is fixed, whatever the fonts do: taller, its label would slide into the first icon row. */
+  min-height: 0;
+  overflow: hidden;
   padding: var(--ios-widget-pad);
   color: var(--label);
   text-align: left;
@@ -58,9 +61,10 @@ button.widget:active {
   color: var(--label-2);
 }
 
+/* Headline 17 pt: three lines of Korean still fit beside the portrait (Apple SD Gothic Neo sets wider). */
 .headline {
   margin-top: 4px;
-  font: var(--ios-title3);
+  font: var(--ios-headline);
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
